@@ -584,11 +584,6 @@ def return_movie(rental_id: str, admin: dict = Depends(require_admin)):
     return serialize_rental(rentals_col.find_one({"_id": oid}))
 
 
-# --- Serwowanie graficznego interfejsu (GUI) ---
-os.makedirs("static", exist_ok=True)
-app.mount("/static", StaticFiles(directory="static"), name="static")
-
-
 @app.get("/")
-def serve_gui():
-    return FileResponse("static/index.html")
+def healthcheck():
+    return {"service": "wypozyczalnia-backend-api", "status": "ok"}

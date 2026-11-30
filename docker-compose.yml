@@ -7,17 +7,28 @@ services:
     networks:
       - video_net
 
-  app:
-    build: .
+  backend:
+    build: ./backend
     restart: always
-    ports:
-      - "8000:8000"
     environment:
       - MONGO_URI=mongodb://mongo:27017
       - DB_NAME=video_rental
       - JWT_SECRET=lokalny_klucz_jwt_zmien_w_chmurze
     depends_on:
       - mongo
+    networks:
+      - video_net
+
+  frontend:
+    build: ./frontend
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      - PORT=80
+      - BACKEND_URL=http://backend:8000
+    depends_on:
+      - backend
     networks:
       - video_net
 

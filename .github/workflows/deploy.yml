@@ -1,4 +1,4 @@
-name: Build Docker & Deploy to Cloud
+name: Build Microservices & Deploy to Cloud
 
 on:
   push:
@@ -24,19 +24,30 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Budowanie i publikacja obrazu Docker
+      - name: Budowanie i publikacja obrazu Backend (FastAPI)
         run: |
-          IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}:latest" | tr '[:upper:]' '[:lower:]')
-          docker build -t "$IMAGE_NAME" .
-          docker push "$IMAGE_NAME"
+          IMAGE=$(echo "ghcr.io/${{ github.repository }}/backend:latest" | tr '[:upper:]' '[:lower:]')
+          docker build -t "$IMAGE" ./backend
+          docker push "$IMAGE"
 
-      - name: Wdrożenie w chmurze (Render Deploy Hook)
+      - name: Budowanie i publikacja obrazu Frontend (Nginx)
+        run: |
+          IMAGE=$(echo "ghcr.io/${{ github.repository }}/frontend:latest" | tr '[:upper:]' '[:lower:]')
+          docker build -t "$IMAGE" ./frontend
+          docker push "$IMAGE"
+
+      - name: Wdrożenie Backend w chmurze (Render)
         env:
           DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
           if [ -n "$DEPLOY_HOOK" ]; then
             curl -fsSL -X POST "$DEPLOY_HOOK"
-            echo "Wdrożenie w chmurze zostało automatycznie wyzwolone."
-          else
-            echo "Brak sekretu RENDER_DEPLOY_HOOK - skonfiguruj go w GitHub Secrets."
+          fi
+
+      - name: Wdrożenie Frontend w chmurze (Render)
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$DEPLOY_HOOK" ]; then
+            curl -fsSL -X POST "$DEPLOY_HOOK"
           fi

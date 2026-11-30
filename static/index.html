@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wypożyczalnia Video</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #f4f6f9; }
+    .hidden { display: none !important; }
+    .card { border: none; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    .badge-avail { font-size: 0.85em; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark bg-dark px-3 mb-4">
+  <span class="navbar-brand mb-0 h1">🎬 Wypożyczalnia Video (NoSQL)</span>
+  <div id="nav-user-area" class="d-flex align-items-center gap-3 text-white hidden">
+    <span id="nav-user-info" class="small"></span>
+    <button class="btn btn-outline-light btn-sm" onclick="logout()">Wyloguj</button>
+  </div>
+</nav>
+
+<div class="container pb-5">
+  <!-- Alerty -->
+  <div id="alert-box" class="alert hidden" role="alert"></div>
+
+  <!-- EKRAN LOGOWANIA / REJESTRACJI -->
+  <div id="auth-section" class="row justify-content-center">
+    <div class="col-md-5">
+      <div class="card p-4">
+        <ul class="nav nav-tabs mb-3" id="authTabs">
+          <li class="nav-item">
+            <button class="nav-link active" id="tab-login-btn" onclick="switchAuthTab('login')">Logowanie</button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link" id="tab-reg-btn" onclick="switchAuthTab('register')">Rejestracja</button>
+          </li>
+        </ul>
+
+        <!-- Formularz logowania -->
+        <form id="login-form" onsubmit="handleLogin(event)">
+          <div class="mb-3">
+            <label class="form-label">Login</label>
+            <input type="text" class="form-control" id="login-username" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Hasło</label>
+            <input type="password" class="form-control" id="login-password" required />
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Zaloguj się</button>
+          <div class="mt-3 p-2 bg-light rounded small text-muted">
+            <strong>Konta testowe:</strong><br/>
+            Admin: <code>admin</code> / <code>admin123</code><br/>
+            Klient: <code>jan</code> / <code>haslo123</code>
+          </div>
+        </form>
+
+        <!-- Formularz rejestracji -->
+        <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+          <div class="mb-2">
+            <label class="form-label">Login</label>
+            <input type="text" class="form-control" id="reg-username" minlength="3" required />
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Hasło</label>
+            <input type="password" class="form-control" id="reg-password" minlength="4" required />
+          </div>
+          <div class="row">
+            <div class="col mb-2">
+              <label class="form-label">Imię</label>
+              <input type="text" class="form-control" id="reg-first" required />
+            </div>
+            <div class="col mb-2">
+              <label class="form-label">Nazwisko</label>
+              <input type="text" class="form-control" id="reg-last" required />
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Adres</label>
+            <input type="text" class="form-control" id="reg-address" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Telefon</label>
+            <input type="text" class="form-control" id="reg-phone" required />
+          </div>
+          <button type="submit" class="btn btn-success w-100">Zarejestruj się</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- GŁÓWNY PANEL APLIKACJI -->
+  <div id="app-section" class="hidden">
+    <ul class="nav nav-pills mb-3 gap-2">
+      <li class="nav-item">
+        <button class="nav-link active" id="nav-movies" onclick="showTab('movies')">🎞️ Filmy</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" id="nav-rentals" onclick="showTab('rentals')">📋 Wypożyczenia</button>
+      </li>
+      <li class="nav-item admin-only hidden">
+        <button class="nav-link" id="nav-clients" onclick="showTab('clients')">👥 Klienci</button>
+      </li>
+      <li class="nav-item admin-only hidden">
+        <button class="nav-link" id="nav-admin-rent" onclick="showTab('admin-rent')">➕ Wypożycz klientowi</button>
+      </li>
+    </ul>
+
+    <!-- ZAKŁADKA 1: FILMY -->
+    <div id="tab-movies" class="card p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h4 class="mb-0">Lista filmów</h4>
+        <button class="btn btn-success btn-sm admin-only hidden" onclick="openMovieModal()">+ Dodaj nowy film</button>
+      </div>
+
+      <div class="row g-2 mb-3">
+        <div class="col-md-4">
+          <input type="text" id="movie-search" class="form-control" placeholder="Szukaj po tytule lub gatunku..." oninput="loadMovies()" />
+        </div>
+        <div class="col-md-3">
+          <select id="movie-sort" class="form-select" onchange="loadMovies()">
+            <option value="title">Sortuj: Tytuł</option>
+            <option value="genre">Sortuj: Gatunek</option>
+            <option value="director">Sortuj: Reżyser</option>
+            <option value="duration">Sortuj: Czas trwania</option>
+            <option value="rating">Sortuj: Ocena</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <select id="movie-order" class="form-select" onchange="loadMovies()">
+            <option value="asc">Rosnąco</option>
+            <option value="desc">Malejąco</option>
+          </select>
+        </div>
+        <div class="col-md-3 d-flex align-items-center">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="movie-only-avail" onchange="loadMovies()" />
+            <label class="form-check-label" for="movie-only-avail">Tylko dostępne</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Lp.</th>
+              <th>Tytuł</th>
+              <th>Gatunek</th>
+              <th>Reżyser</th>
+              <th>Czas (min)</th>
+              <th>Status</th>
+              <th>Akcje</th>
+            </tr>
+          </thead>
+          <tbody id="movies-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ZAKŁADKA 2: WYPOŻYCZENIA -->
+    <div id="tab-rentals" class="card p-4 hidden">
+      <h4 class="mb-3" id="rentals-heading">Wypożyczenia</h4>
+      <div class="row g-2 mb-3">
+        <div class="col-md-5">
+          <input type="text" id="rental-search" class="form-control" placeholder="Szukaj (klient, tytuł, ID filmu, data)..." oninput="loadRentals()" />
+        </div>
+        <div class="col-md-3">
+          <select id="rental-sort" class="form-select" onchange="loadRentals()">
+            <option value="rental_date">Sortuj: Data wypożyczenia</option>
+            <option value="client_name">Sortuj: Dane klienta</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <select id="rental-order" class="form-select" onchange="loadRentals()">
+            <option value="desc">Malejąco</option>
+            <option value="asc">Rosnąco</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Klient</th>
+              <th>Tytuł filmu</th>
+              <th>Wypożyczono</th>
+              <th>Planowany zwrot</th>
+              <th>Faktyczny zwrot</th>
+              <th class="admin-only hidden">Akcja</th>
+            </tr>
+          </thead>
+          <tbody id="rentals-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ZAKŁADKA 3: KLIENCI (ADMIN) -->
+    <div id="tab-clients" class="card p-4 hidden">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0">Lista klientów</h4>
+        <button class="btn btn-success btn-sm" onclick="openClientModal()">+ Dodaj klienta</button>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>ID</th>
+              <th>Login</th>
+              <th>Imię i nazwisko</th>
+              <th>Adres</th>
+              <th>Telefon</th>
+              <th>Rejestracja</th>
+              <th>Aktywne</th>
+              <th>Akcje</th>
+            </tr>
+          </thead>
+          <tbody id="clients-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ZAKŁADKA 4: WYPOŻYCZ KLIENTOWI (ADMIN) -->
+    <div id="tab-admin-rent" class="card p-4 hidden">
+      <h4 class="mb-3">Wypożycz film klientowi</h4>
+      <form onsubmit="handleAdminRent(event)" class="row g-3" style="max-width: 600px;">
+        <div class="col-12">
+          <label class="form-label">Tytuł filmu</label>
+          <input type="text" class="form-control" id="ar-movie-title" placeholder="np. Interstellar" required />
+        </div>
+        <div class="col-12">
+          <label class="form-label">ID klienta LUB Imię i nazwisko</label>
+          <input type="text" class="form-control" id="ar-client-ident" placeholder="np. Jan Kowalski lub 24-znakowe ID z zakładki Klienci" required />
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary">Zarejestruj wypożyczenie (na 2 dni)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: SZCZEGÓŁY FILMU -->
+<div class="modal fade" id="movieDetailsModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="det-title"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p><strong>ID filmu:</strong> <code id="det-id"></code></p>
+        <p><strong>Gatunek:</strong> <span id="det-genre"></span> | <strong>Reżyser:</strong> <span id="det-director"></span></p>
+        <p><strong>Czas trwania:</strong> <span id="det-duration"></span> min | <strong>Ocena:</strong> ⭐ <span id="det-rating"></span>/10</p>
+        <p><strong>Data dodania:</strong> <span id="det-added"></span></p>
+        <p><strong>Obsada:</strong> <span id="det-actors"></span></p>
+        <p><strong>Opis:</strong><br/><span id="det-desc"></span></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: DODAJ / EDYTUJ FILM -->
+<div class="modal fade" id="movieFormModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form onsubmit="saveMovie(event)">
+        <div class="modal-header">
+          <h5 class="modal-title" id="movie-modal-title">Dodaj film</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="mf-id" />
+          <div class="mb-2"><label class="form-label">Tytuł</label><input type="text" class="form-control" id="mf-title" required /></div>
+          <div class="row">
+            <div class="col mb-2"><label class="form-label">Gatunek</label><input type="text" class="form-control" id="mf-genre" required /></div>
+            <div class="col mb-2"><label class="form-label">Reżyser</label><input type="text" class="form-control" id="mf-director" required /></div>
+          </div>
+          <div class="row">
+            <div class="col mb-2"><label class="form-label">Czas (min)</label><input type="number" min="1" class="form-control" id="mf-duration" required /></div>
+            <div class="col mb-2"><label class="form-label">Ocena (1-10)</label><input type="number" step="0.1" min="1" max="10" class="form-control" id="mf-rating" required /></div>
+          </div>
+          <div class="mb-2"><label class="form-label">Aktorzy (oddzieleni przecinkiem)</label><input type="text" class="form-control" id="mf-actors" placeholder="Jan Kowalski, Anna Nowak" /></div>
+          <div class="mb-2"><label class="form-label">Opis</label><textarea class="form-control" id="mf-desc" rows="3" required></textarea></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+          <button type="submit" class="btn btn-primary">Zapisz</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: DODAJ / EDYTUJ KLIENTA -->
+<div class="modal fade" id="clientFormModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form onsubmit="saveClient(event)">
+        <div class="modal-header">
+          <h5 class="modal-title" id="client-modal-title">Dodaj klienta</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="cf-id" />
+          <div class="mb-2" id="cf-username-wrap">
+            <label class="form-label">Login</label>
+            <input type="text" class="form-control" id="cf-username" minlength="3" />
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Hasło <span id="cf-pass-hint" class="text-muted small"></span></label>
+            <input type="password" class="form-control" id="cf-password" />
+          </div>
+          <div class="row">
+            <div class="col mb-2"><label class="form-label">Imię</label><input type="text" class="form-control" id="cf-first" required /></div>
+            <div class="col mb-2"><label class="form-label">Nazwisko</label><input type="text" class="form-control" id="cf-last" required /></div>
+          </div>
+          <div class="mb-2"><label class="form-label">Adres</label><input type="text" class="form-control" id="cf-address" required /></div>
+          <div class="mb-2"><label class="form-label">Telefon</label><input type="text" class="form-control" id="cf-phone" required /></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+          <button type="submit" class="btn btn-primary">Zapisz</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  let token = localStorage.getItem("token") || null;
+  let currentUser = null;
+  let moviesCache = [];
+  let clientsCache = [];
+
+  const detailsModal = new bootstrap.Modal(document.getElementById("movieDetailsModal"));
+  const movieModal = new bootstrap.Modal(document.getElementById("movieFormModal"));
+  const clientModal = new bootstrap.Modal(document.getElementById("clientFormModal"));
+
+  function showAlert(msg, type = "danger") {
+    const box = document.getElementById("alert-box");
+    box.className = `alert alert-${type}`;
+    box.textContent = msg;
+    box.classList.remove("hidden");
+    setTimeout(() => box.classList.add("hidden"), 5000);
+  }
+
+  async function api(url, method = "GET", body = null) {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : null });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Wystąpił błąd serwera.");
+    return data;
+  }
+
+  function switchAuthTab(mode) {
+    document.getElementById("login-form").classList.toggle("hidden", mode !== "login");
+    document.getElementById("register-form").classList.toggle("hidden", mode !== "register");
+    document.getElementById("tab-login-btn").classList.toggle("active", mode === "login");
+    document.getElementById("tab-reg-btn").classList.toggle("active", mode === "register");
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    try {
+      const res = await api("/api/auth/login", "POST", {
+        username: document.getElementById("login-username").value,
+        password: document.getElementById("login-password").value
+      });
+      token = res.token;
+      localStorage.setItem("token", token);
+      currentUser = res.user;
+      initApp();
+    } catch (err) { showAlert(err.message); }
+  }
+
+  async function handleRegister(e) {
+    e.preventDefault();
+    try {
+      const res = await api("/api/auth/register", "POST", {
+        username: document.getElementById("reg-username").value,
+        password: document.getElementById("reg-password").value,
+        first_name: document.getElementById("reg-first").value,
+        last_name: document.getElementById("reg-last").value,
+        address: document.getElementById("reg-address").value,
+        phone: document.getElementById("reg-phone").value
+      });
+      token = res.token;
+      localStorage.setItem("token", token);
+      currentUser = res.user;
+      showAlert("Konto utworzone i zalogowano pomyślnie!", "success");
+      initApp();
+    } catch (err) { showAlert(err.message); }
+  }
+
+  function logout() {
+    token = null;
+    currentUser = null;
+    localStorage.removeItem("token");
+    document.getElementById("auth-section").classList.remove("hidden");
+    document.getElementById("app-section").classList.add("hidden");
+    document.getElementById("nav-user-area").classList.add("hidden");
+  }
+
+  function initApp() {
+    document.getElementById("auth-section").classList.add("hidden");
+    document.getElementById("app-section").classList.remove("hidden");
+    document.getElementById("nav-user-area").classList.remove("hidden");
+    const roleLabel = currentUser.role === "admin" ? "Administrator" : "Klient";
+    document.getElementById("nav-user-info").textContent = `${currentUser.first_name} ${currentUser.last_name} (${roleLabel})`;
+
+    const isAdmin = currentUser.role === "admin";
+    document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !isAdmin));
+    document.getElementById("rentals-heading").textContent = isAdmin ? "Wszystkie wypożyczenia" : "Moje wypożyczenia";
+    showTab("movies");
+  }
+
+  function showTab(name) {
+    ["movies", "rentals", "clients", "admin-rent"].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
+      const navBtn = document.getElementById(`nav-${t}`);
+      if (navBtn) navBtn.classList.toggle("active", t === name);
+    });
+    if (name === "movies") loadMovies();
+    if (name === "rentals") loadRentals();
+    if (name === "clients") loadClients();
+  }
+
+  // --- FILMY ---
+  async function loadMovies() {
+    const q = encodeURIComponent(document.getElementById("movie-search").value);
+    const sort = document.getElementById("movie-sort").value;
+    const order = document.getElementById("movie-order").value;
+    const avail = document.getElementById("movie-only-avail").checked;
+    try {
+      moviesCache = await api(`/api/movies?search=${q}&sort_by=${sort}&order=${order}&only_available=${avail}`);
+      const isAdmin = currentUser.role === "admin";
+      const tbody = document.getElementById("movies-tbody");
+      tbody.innerHTML = moviesCache.map((m, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${m.title}</strong></td>
+          <td>${m.genre}</td>
+          <td>${m.director}</td>
+          <td>${m.duration}</td>
+          <td>${m.is_available
+            ? '<span class="badge bg-success badge-avail">Dostępny</span>'
+            : '<span class="badge bg-secondary badge-avail">Wypożyczony</span>'}</td>
+          <td class="d-flex gap-1 flex-wrap">
+            <button class="btn btn-outline-info btn-sm" onclick="showMovieDetails('${m.id}')">Szczegóły</button>
+            ${!isAdmin && m.is_available ? `<button class="btn btn-primary btn-sm" onclick="rentAsClient('${m.id}')">Wypożycz</button>` : ""}
+            ${isAdmin ? `
+              <button class="btn btn-warning btn-sm" onclick="openMovieModal('${m.id}')">Edytuj</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteMovie('${m.id}')">Usuń</button>
+            ` : ""}
+          </td>
+        </tr>
+      `).join("");
+    } catch (err) { showAlert(err.message); }
+  }
+
+  function showMovieDetails(id) {
+    const m = moviesCache.find(x => x.id === id);
+    if (!m) return;
+    document.getElementById("det-title").textContent = m.title;
+    document.getElementById("det-id").textContent = m.id;
+    document.getElementById("det-genre").textContent = m.genre;
+    document.getElementById("det-director").textContent = m.director;
+    document.getElementById("det-duration").textContent = m.duration;
+    document.getElementById("det-rating").textContent = m.rating;
+    document.getElementById("det-added").textContent = m.added_at || "-";
+    document.getElementById("det-actors").textContent = (m.actors || []).join(", ") || "-";
+    document.getElementById("det-desc").textContent = m.description;
+    detailsModal.show();
+  }
+
+  function openMovieModal(id = null) {
+    const m = id ? moviesCache.find(x => x.id === id) : null;
+    document.getElementById("movie-modal-title").textContent = m ? "Edytuj film" : "Dodaj nowy film";
+    document.getElementById("mf-id").value = m ? m.id : "";
+    document.getElementById("mf-title").value = m ? m.title : "";
+    document.getElementById("mf-genre").value = m ? m.genre : "";
+    document.getElementById("mf-director").value = m ? m.director : "";
+    document.getElementById("mf-duration").value = m ? m.duration : "";
+    document.getElementById("mf-rating").value = m ? m.rating : "";
+    document.getElementById("mf-actors").value = m ? (m.actors || []).join(", ") : "";
+    document.getElementById("mf-desc").value = m ? m.description : "";
+    movieModal.show();
+  }
+
+  async function saveMovie(e) {
+    e.preventDefault();
+    const id = document.getElementById("mf-id").value;
+    const payload = {
+      title: document.getElementById("mf-title").value,
+      genre: document.getElementById("mf-genre").value,
+      director: document.getElementById("mf-director").value,
+      duration: parseInt(document.getElementById("mf-duration").value),
+      rating: parseFloat(document.getElementById("mf-rating").value),
+      actors: document.getElementById("mf-actors").value.split(",").map(s => s.trim()).filter(Boolean),
+      description: document.getElementById("mf-desc").value
+    };
+    try {
+      await api(id ? `/api/movies/${id}` : "/api/movies", id ? "PUT" : "POST", payload);
+      movieModal.hide();
+      showAlert(id ? "Zaktualizowano film." : "Dodano nowy film.", "success");
+      loadMovies();
+    } catch (err) { showAlert(err.message); }
+  }
+
+  async function deleteMovie(id) {
+    if (!confirm("Czy na pewno usunąć ten film?")) return;
+    try {
+      await api(`/api/movies/${id}`, "DELETE");
+      showAlert("Film został usunięty.", "success");
+      loadMovies();
+    } catch (err) { showAlert(err.message); }
+  }
+
+  // --- WYPOŻYCZENIA ---
+  async function rentAsClient(movieId) {
+    try {
+      await api("/api/rentals", "POST", { movie_id: movieId });
+      showAlert("Film wypożyczony na 2 dni!", "success");
+      loadMovies();
+    } catch (err) { showAlert(err.message); }
+  }
+
+  async function handleAdminRent(e) {
+    e.preventDefault();
+    const movieTitle = document.getElementById("ar-movie-title").value.trim();
+    const ident = document.getElementById("ar-client-ident").value.trim();
+    const isObjectId = /^[a-f\d]{24}$/i.test(ident);
+    const payload = {
+      movie_title: movieTitle,
+      client_id: isObjectId ? ident : null,
+      client_name: isObjectId ? null : ident
+    };
+    try {
+      await api("/api/rentals", "POST", payload);
+      showAlert("Wypożyczenie zostało zapisane!", "success");
+      document.getElementById("ar-movie-title").value = "";
+      document.getElementById("ar-client-ident").value = "";
+    } catch (err) { showAlert(err.message); }
+  }
+
+  async function loadRentals() {
+    const q = encodeURIComponent(document.getElementById("rental-search").value);
+    const sort = document.getElementById("rental-sort").value;
+    const order = document.getElementById("rental-order").value;
+    try {
+      const list = await api(`/api/rentals?search=${q}&sort_by=${sort}&order=${order}`);
+      const isAdmin = currentUser.role === "admin";
+      document.getElementById("rentals-tbody").innerHTML = list.map(r => `
+        <tr>
+          <td>${r.client_name}</td>
+          <td><strong>${r.movie_title}</strong><br/><small class="text-muted">${r.movie_id}</small></td>
+          <td>${r.rental_date || "-"}</td>
+          <td>${r.planned_return_date || "-"}</td>
+          <td>${r.actual_return_date
+            ? `<span class="badge bg-success">${r.actual_return_date}</span>`
+            : '<span class="badge bg-warning text-dark">Aktywne</span>'}</td>
+          ${isAdmin ? `<td>${!r.actual_return_date
+            ? `<button class="btn btn-sm btn-outline-success" onclick="returnMovie('${r.id}')">Zwróć film</button>`
+            : "-"}</td>` : ""}
+        </tr>
+      `).join("");
+    } catch (err) { showAlert(err.message); }
+  }
+
+  async function returnMovie(rentalId) {
+    try {
+      await api(`/api/rentals/${rentalId}/return`, "POST");
+      showAlert("Zwrot filmu został zarejestrowany.", "success");
+      loadRentals();
+    } catch (err) { showAlert(err.message); }
+  }
+
+  // --- KLIENCI (ADMIN) ---
+  async function loadClients() {
+    try {
+      clientsCache = await api("/api/clients");
+      document.getElementById("clients-tbody").innerHTML = clientsCache.map(c => `
+        <tr>
+          <td><code class="small">${c.id}</code></td>
+          <td>${c.username}</td>
+          <td>${c.first_name} ${c.last_name}</td>
+          <td>${c.address}</td>
+          <td>${c.phone}</td>
+          <td>${c.registered_at || "-"}</td>
+          <td><span class="badge ${c.active_rentals >= 3 ? 'bg-danger' : 'bg-info text-dark'}">${c.active_rentals}/3</span></td>
+          <td class="d-flex gap-1">
+            <button class="btn btn-warning btn-sm" onclick="openClientModal('${c.id}')">Edytuj</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteClient('${c.id}')">Usuń</button>
+          </td>
+        </tr>
+      `).join("");
+    } catch (err) { showAlert(err.message); }
+  }
+
+  function openClientModal(id = null) {
+    const c = id ? clientsCache.find(x => x.id === id) : null;
+    document.getElementById("client-modal-title").textContent = c ? "Edytuj dane klienta" : "Dodaj nowego klienta";
+    document.getElementById("cf-id").value = c ? c.id : "";
+    document.getElementById("cf-username-wrap").classList.toggle("hidden", !!c);
+    document.getElementById("cf-username").required = !c;
+    document.getElementById("cf-username").value = "";
+    document.getElementById("cf-password").required = !c;
+    document.getElementById("cf-password").value = "";
+    document.getElementById("cf-pass-hint").textContent = c ? "(zostaw puste, aby nie zmieniać)" : "(wymagane)";
+    document.getElementById("cf-first").value = c ? c.first_name : "";
+    document.getElementById("cf-last").value = c ? c.last_name : "";
+    document.getElementById("cf-address").value = c ? c.address : "";
+    document.getElementById("cf-phone").value = c ? c.phone : "";
+    clientModal.show();
+  }
+
+  async function saveClient(e) {
+    e.preventDefault();
+    const id = document.getElementById("cf-id").value;
+    const payload = {
+      first_name: document.getElementById("cf-first").value,
+      last_name: document.getElementById("cf-last").value,
+      address: document.getElementById("cf-address").value,
+      phone: document.getElementById("cf-phone").value,
+      password: document.getElementById("cf-password").value || null
+    };
+    if (!id) payload.username = document.getElementById("cf-username").value;
+    try {
+      await api(id ? `/api/clients/${id}` : "/api/clients", id ? "PUT" : "POST", payload);
+      clientModal.hide();
+      showAlert(id ? "Dane klienta zaktualizowane." : "Klient dodany.", "success");
+      loadClients();
+    } catch (err) { showAlert(err.message); }
+  }
+
+  async function deleteClient(id) {
+    if (!confirm("Czy na pewno usunąć tego klienta?")) return;
+    try {
+      await api(`/api/clients/${id}`, "DELETE");
+      showAlert("Klient został usunięty.", "success");
+      loadClients();
+    } catch (err) { showAlert(err.message); }
+  }
+
+  // Auto-logowanie po odświeżeniu
+  (async () => {
+    if (token) {
+      try {
+        currentUser = await api("/api/auth/me");
+        initApp();
+      } catch { logout(); }
+    }
+  })();
+</script>
+</body>
+</html>

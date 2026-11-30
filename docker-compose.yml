@@ -1,0 +1,29 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: always
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - video_net
+
+  app:
+    build: .
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - DB_NAME=video_rental
+      - JWT_SECRET=lokalny_klucz_jwt_zmien_w_chmurze
+    depends_on:
+      - mongo
+    networks:
+      - video_net
+
+networks:
+  video_net:
+    driver: bridge
+
+volumes:
+  mongo_data:
